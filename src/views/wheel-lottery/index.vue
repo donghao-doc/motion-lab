@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
-import headingCloverUrl from '../../assets/wheel-lottery/heading-clover.png'
+import headingCloverUrl from '@/assets/wheel-lottery/heading-clover.png'
 import LotteryWheel from './LotteryWheel.vue'
 
 /** 本地抽奖体验中的奖品，与转盘图片的顺时针顺序对应 */

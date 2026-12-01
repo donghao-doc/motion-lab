@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import HomeView from '../views/home/index.vue'
+import HomeView from '@/views/home/index.vue'
 
 // 应用路由表，根路径作为首页入口
 const routes: RouteRecordRaw[] = [
@@ -11,7 +11,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/wheel-lottery',
     name: 'wheel-lottery',
-    component: () => import('../views/wheel-lottery/index.vue'),
+    component: () => import('@/views/wheel-lottery/index.vue'),
   },
 ]
 
