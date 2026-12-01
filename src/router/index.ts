@@ -8,6 +8,11 @@ const routes: RouteRecordRaw[] = [
     name: 'home',
     component: HomeView,
   },
+  {
+    path: '/wheel-lottery',
+    name: 'wheel-lottery',
+    component: () => import('../views/wheel-lottery/index.vue'),
+  },
 ]
 
 export default createRouter({

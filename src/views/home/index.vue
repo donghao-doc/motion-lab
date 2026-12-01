@@ -1,3 +1,14 @@
 <template>
-  <h1>首页</h1>
+  <div class="home-page">
+    <h1>首页</h1>
+    <VanButton type="primary" :to="{ name: 'wheel-lottery' }">
+      转盘抽奖
+    </VanButton>
+  </div>
 </template>
+
+<style scoped lang="scss">
+.home-page {
+  padding-inline: 16px;
+}
+</style>
