@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
-import { useRouter } from 'vue-router'
+import PageNavBar from '@/components/PageNavBar.vue'
 import earbudsUrl from '@/assets/grid-lottery/prize-earbuds.png'
 import coffeeUrl from '@/assets/grid-lottery/prize-coffee.png'
 import voucherUrl from '@/assets/grid-lottery/prize-voucher.png'
@@ -35,7 +35,6 @@ const prizes: LotteryPrize[] = [
 
 // 按三行三列渲染，中央空位用于放置抽奖按钮
 const gridPositions = [0, 1, 2, 7, null, 3, 6, 5, 4]
-const router = useRouter()
 const remainingChances = ref(3)
 const activeIndex = ref(-1)
 const spinning = ref(false)
@@ -52,16 +51,6 @@ const announcement = computed(() => {
   return ''
 })
 let drawTimer: ReturnType<typeof setTimeout> | undefined
-
-/** 返回上一页，直接进入页面时回到首页 */
-function handleBack() {
-  if (router.options.history.state.back) {
-    router.back()
-    return
-  }
-
-  void router.replace({ name: 'home' })
-}
 
 /** 先锁定本轮结果，再让外圈高亮减速停在对应奖品 */
 function handleDraw(event: MouseEvent) {
@@ -120,21 +109,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="grid-lottery-page">
-    <VanNavBar
-      class="grid-lottery-nav"
-      title="九宫格抽奖"
-      :border="false"
-      safe-area-inset-top
-    >
-      <template #left>
-        <VanButton
-          class="grid-back-button"
-          icon="arrow-left"
-          aria-label="返回上一页"
-          @click="handleBack"
-        />
-      </template>
-    </VanNavBar>
+    <PageNavBar title="九宫格抽奖" />
 
     <section class="grid-lottery-content" aria-labelledby="grid-lottery-title">
       <h1 id="grid-lottery-title" class="grid-lottery-title">
@@ -237,35 +212,13 @@ onBeforeUnmount(() => {
 <style scoped lang="scss">
 .grid-lottery-page {
   --van-primary-color: #007aff;
-  --van-nav-bar-height: 52px;
   --van-nav-bar-background: #fafafe;
   --van-nav-bar-title-text-color: #101012;
-  --van-nav-bar-title-font-size: 18px;
   min-height: 100svh;
   background: #f5f6fb;
   color: #101012;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   -webkit-tap-highlight-color: transparent;
-}
-
-.grid-lottery-nav {
-  :deep(.van-nav-bar__title) {
-    font-weight: 600;
-  }
-
-  :deep(.van-nav-bar__left) {
-    padding-inline: 0;
-  }
-}
-
-.grid-back-button {
-  --van-button-default-background: transparent;
-  --van-button-default-color: #007aff;
-  --van-button-icon-size: 24px;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
 }
 
 .grid-lottery-content {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
-import { useRouter } from 'vue-router'
 import headingCloverUrl from '@/assets/wheel-lottery/heading-clover.png'
+import PageNavBar from '@/components/PageNavBar.vue'
 import LotteryWheel from './LotteryWheel.vue'
 
 /** 本地抽奖体验中的奖品，与转盘图片的顺时针顺序对应 */
@@ -22,7 +22,6 @@ const prizes: LotteryPrize[] = [
   { name: '下次好运', isEmpty: true },
 ]
 
-const router = useRouter()
 const wheel = useTemplateRef<InstanceType<typeof LotteryWheel>>('wheel')
 const remainingChances = ref(3)
 const wheelReady = ref(false)
@@ -38,16 +37,6 @@ const drawDisabled = computed(() =>
   !wheelReady.value || showResult.value || (remainingChances.value === 0 && !spinning.value),
 )
 let disposed = false
-
-/** 返回上一页，直接进入抽奖页面时回到首页 */
-function handleBack() {
-  if (router.options.history.state.back) {
-    router.back()
-    return
-  }
-
-  void router.replace({ name: 'home' })
-}
 
 /** 锁定本轮操作，转盘停止后再展示对应结果 */
 async function handleDraw(event: MouseEvent) {
@@ -96,21 +85,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="lottery-page">
-    <VanNavBar
-      class="lottery-nav"
-      title="转盘抽奖"
-      :border="false"
-      safe-area-inset-top
-    >
-      <template #left>
-        <VanButton
-          class="back-button"
-          icon="arrow-left"
-          aria-label="返回上一页"
-          @click="handleBack"
-        />
-      </template>
-    </VanNavBar>
+    <PageNavBar class="lottery-nav" title="转盘抽奖" />
 
     <section class="lottery-content" aria-labelledby="lottery-title">
       <h1 id="lottery-title" class="lottery-title">
@@ -175,9 +150,7 @@ onBeforeUnmount(() => {
 .lottery-page {
   --van-primary-color: #007aff;
   --van-nav-bar-background: transparent;
-  --van-nav-bar-height: 52px;
   --van-nav-bar-title-text-color: #161618;
-  --van-nav-bar-title-font-size: 18px;
   display: flex;
   min-height: 100svh;
   flex-direction: column;
@@ -191,25 +164,7 @@ onBeforeUnmount(() => {
 }
 
 .lottery-nav {
-  flex: 0 0 auto;
-
-  :deep(.van-nav-bar__title) {
-    font-weight: 600;
-  }
-
-  :deep(.van-nav-bar__left) {
-    padding-inline: 4px;
-  }
-}
-
-.back-button {
-  --van-button-default-background: transparent;
-  --van-button-default-color: #007aff;
-  --van-button-icon-size: 24px;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
+  --page-nav-bar-left-padding: 4px;
 }
 
 .lottery-content {
