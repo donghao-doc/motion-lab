@@ -4,6 +4,9 @@
     <VanButton type="primary" :to="{ name: 'wheel-lottery' }">
       转盘抽奖
     </VanButton>
+    <VanButton type="primary" :to="{ name: 'grid-lottery' }">
+      九宫格抽奖
+    </VanButton>
   </div>
 </template>
 
