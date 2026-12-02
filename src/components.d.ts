@@ -16,6 +16,8 @@ declare module 'vue' {
     VanButton: typeof import('vant/es')['Button']
     VanDialog: typeof import('vant/es')['Dialog']
     VanIcon: typeof import('vant/es')['Icon']
+    VanImage: typeof import('vant/es')['Image']
+    VanLoading: typeof import('vant/es')['Loading']
     VanNavBar: typeof import('vant/es')['NavBar']
   }
 }
