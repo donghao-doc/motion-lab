@@ -2,15 +2,9 @@
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
 import headingCloverUrl from '@/assets/wheel-lottery/heading-clover.png'
 import PageNavBar from '@/components/PageNavBar.vue'
-import LotteryWheel from './LotteryWheel.vue'
-
-/** 本地抽奖体验中的奖品，与转盘图片的顺时针顺序对应 */
-interface LotteryPrize {
-  // 弹窗展示的奖品名称，与转盘内文案保持一致
-  name: string
-  // 未中奖扇区使用独立的结果提示
-  isEmpty?: boolean
-}
+import LotteryWheel from './components/LotteryWheel.vue'
+import LotteryResultDialog from './components/LotteryResultDialog.vue'
+import type { LotteryPrize } from './types'
 
 // 数组索引即扇区索引，第一个奖品初始位于顶部指针下方
 const prizes: LotteryPrize[] = [
@@ -32,7 +26,6 @@ const buttonText = computed(() => {
   if (!wheelReady.value) return '加载转盘中'
   return remainingChances.value > 0 ? '开始抽奖' : '今日次数已用完'
 })
-const resultTitle = computed(() => result.value?.isEmpty ? '好运还在路上' : '恭喜你，抽中了！')
 const drawDisabled = computed(() =>
   !wheelReady.value || showResult.value || (remainingChances.value === 0 && !spinning.value),
 )
@@ -127,22 +120,7 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <VanDialog
-      v-model:show="showResult"
-      class="lottery-dialog"
-      :title="resultTitle"
-      :aria-label="resultTitle"
-      theme="round-button"
-      confirm-button-color="#007aff"
-      :confirm-button-text="result?.isEmpty ? '知道了' : '收下好运'"
-    >
-      <div v-if="result" class="lottery-result" role="status">
-        <span class="result-symbol" :class="{ 'is-empty': result.isEmpty }">
-          <VanIcon :name="result.isEmpty ? 'smile-o' : 'gift-o'" size="34" />
-        </span>
-        <strong class="result-name">{{ result.name }}</strong>
-      </div>
-    </VanDialog>
+    <LotteryResultDialog v-model:show="showResult" :result="result" />
   </div>
 </template>
 
@@ -254,49 +232,6 @@ onBeforeUnmount(() => {
     outline: 2px solid #0059c7;
     outline-offset: 4px;
   }
-}
-
-.lottery-page :deep(.lottery-dialog) {
-  --van-dialog-width: 311px;
-  --van-dialog-font-size: 18px;
-  --van-dialog-radius: 24px;
-  --van-dialog-header-font-weight: 600;
-  --van-dialog-has-title-message-text-color: #73737b;
-  --van-dialog-round-button-height: 46px;
-  color: #111113;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-}
-
-.lottery-result {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  gap: 18px;
-  padding: 25px 20px 30px;
-}
-
-.result-symbol {
-  display: flex;
-  width: 72px;
-  height: 72px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 22px;
-  background: #edf4ff;
-  color: #007aff;
-
-  &.is-empty {
-    background: #f0f5ed;
-    color: #6f9562;
-  }
-}
-
-.result-name {
-  max-width: 100%;
-  font-size: 25px;
-  font-weight: 600;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {
