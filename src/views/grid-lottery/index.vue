@@ -9,17 +9,9 @@ import mysteryBoxUrl from '@/assets/grid-lottery/prize-mystery-box.png'
 import membershipUrl from '@/assets/grid-lottery/prize-membership.png'
 import goodLuckUrl from '@/assets/grid-lottery/prize-good-luck.png'
 import points50Url from '@/assets/grid-lottery/prize-points-50.png'
-import { createDrawSequence } from './draw-sequence'
-
-/** 本地抽奖奖品，图案及名称已合并在透明图片中 */
-interface LotteryPrize {
-  // 用于图片替代文本、结果播报及弹窗标题的奖品名称
-  name: string
-  // 已生成的透明奖品图片地址
-  image: string
-  // 标识未中奖格，使用对应的结果文案
-  isEmpty?: boolean
-}
+import LotteryResultDialog from './components/LotteryResultDialog.vue'
+import { createDrawSequence } from './utils/draw-sequence.ts'
+import type { LotteryPrize } from './types'
 
 // 从左上角开始按顺时针排列，与轮转路径共用同一索引
 const prizes: LotteryPrize[] = [
@@ -177,35 +169,11 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <VanDialog
+    <LotteryResultDialog
       v-model:show="showResult"
-      class="grid-result-dialog"
-      :class="{ 'is-reduced-motion': reduceMotion }"
-      :title="resultTitle"
-      :aria-label="resultTitle"
-      theme="round-button"
-      confirm-button-color="#007aff"
-      :confirm-button-text="result?.isEmpty ? '知道了' : '收下好运'"
-      :close-on-click-overlay="false"
-      :duration="reduceMotion ? 0 : 0.25"
-    >
-      <div v-if="result" class="grid-result-content">
-        <VanImage
-          class="grid-result-image"
-          :src="result.image"
-          :alt="result.name"
-          fit="contain"
-          block
-        >
-          <template #error>
-            <div class="prize-image-fallback">
-              <VanIcon :name="result.isEmpty ? 'smile-o' : 'gift-o'" size="36" />
-              <span>{{ result.name }}</span>
-            </div>
-          </template>
-        </VanImage>
-      </div>
-    </VanDialog>
+      :prize="result"
+      :reduce-motion="reduceMotion"
+    />
   </div>
 </template>
 
@@ -390,36 +358,6 @@ onBeforeUnmount(() => {
   background: #c6cad8;
 }
 
-:deep(.grid-result-dialog) {
-  --van-dialog-width: 300px;
-  --van-dialog-radius: 24px;
-  --van-dialog-header-font-weight: 650;
-  --van-dialog-header-padding-top: 28px;
-  --van-dialog-transition: 250ms;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
-
-  &.van-dialog-bounce-enter-from {
-    transform: translate3d(0, -50%, 0) scale(0.96);
-  }
-
-  &.is-reduced-motion {
-    --van-dialog-transition: 0s;
-  }
-}
-
-.grid-result-content {
-  display: flex;
-  justify-content: center;
-  padding: 12px 24px 20px;
-}
-
-.grid-result-image {
-  --van-image-loading-background: transparent;
-  --van-image-error-background: transparent;
-  width: 170px;
-  height: 190px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .grid-draw-button {
     transition: none;
@@ -431,10 +369,6 @@ onBeforeUnmount(() => {
 
   .prize-cell::after {
     transition: none;
-  }
-
-  :deep(.grid-result-dialog) {
-    --van-dialog-transition: 0s;
   }
 }
 </style>
