@@ -7,6 +7,9 @@
     <VanButton type="primary" :to="{ name: 'grid-lottery' }">
       九宫格抽奖
     </VanButton>
+    <VanButton type="primary" :to="{ name: 'slot-lottery' }">
+      老虎机抽奖
+    </VanButton>
   </div>
 </template>
 

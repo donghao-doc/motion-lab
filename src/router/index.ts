@@ -18,6 +18,11 @@ const routes: RouteRecordRaw[] = [
     name: 'grid-lottery',
     component: () => import('@/views/grid-lottery/index.vue'),
   },
+  {
+    path: '/slot-lottery',
+    name: 'slot-lottery',
+    component: () => import('@/views/slot-lottery/index.vue'),
+  },
 ]
 
 export default createRouter({
