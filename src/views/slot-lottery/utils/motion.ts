@@ -1,4 +1,4 @@
-// 与原版拨轮保持相同的面片角度和加减速曲线
+// 拨轮的面片角度、转速基准和加减速时长
 const angleStep = 18
 const acceleration = 1500
 const deceleration = 2250
@@ -25,7 +25,7 @@ export interface ReelSpinPlan {
   delay: number
 }
 
-/** 沿用原版转速与顺序，让最后一列在第 5 秒停稳 */
+/** 根据中奖落点安排各列转动，让最后一列在第 5 秒停稳 */
 export function createSpinPlans(
   rotations: readonly number[],
   targetIndices: readonly number[],
@@ -61,7 +61,7 @@ export function createSpinPlans(
   return plans
 }
 
-/** 求解 CSS cubic-bezier 的横坐标，保证 PixiJS 与原版 WAAPI 的速度曲线一致 */
+/** 求解 cubic-bezier 的横坐标，为逐帧角度采样提供对应的缓动进度 */
 function sampleBezier(progress: number, x1: number, y1: number, x2: number, y2: number) {
   if (progress <= 0) return 0
   if (progress >= 1) return 1

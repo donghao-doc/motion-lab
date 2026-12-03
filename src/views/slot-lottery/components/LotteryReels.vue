@@ -1,288 +1,310 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { Application, Container, Graphics, ImageSource, PerspectiveMesh, Texture } from 'pixi.js'
+import 'pixi.js/prepare'
 import surfaceUrl from '@/assets/slot-lottery/reel-surface.png'
-import { createReelPrizes, slotPrizes } from '../prizes'
+import { createReelPrizes, slotPrizes } from '../utils/prizes.ts'
+import { createSpinPlans, sampleSpinAngle, spinDuration } from '../utils/motion.ts'
+import type { ReelSpinPlan } from '../utils/motion.ts'
 
-/** 三列拨轮的运行状态 */
+/** PixiJS 拨轮向页面提供的开奖状态 */
 interface LotteryReelsProps {
-  // 页面已锁定本轮抽奖时，向辅助技术说明正在开奖
+  // 页面正在执行本轮抽奖，供辅助技术识别忙碌状态
   spinning: boolean
 }
 
 defineProps<LotteryReelsProps>()
 const emit = defineEmits<{
-  // 所有奖品素材和拨轮底图就绪，可以开始抽奖
+  // 纹理已解码、上传并完成首帧绘制
   ready: []
-  // 图片加载失败，由页面提供重试入口
+  // 素材或渲染器初始化失败，由页面提供重试入口
   error: []
 }>()
 
-const rotors = useTemplateRef<HTMLElement[]>('rotors')
-const reels = [0, 1, 2].map(createReelPrizes)
-const angleStep = 360 / (reels[0]?.length ?? 20)
-// 整轮共 5 秒，通过减少匀速圈数和列间等待缩短，不压缩加减速过程
-const reelTiming = {
-  duration: 5000,
-  turns: 2,
-}
-// 保留原有速度基准，缩短时长时减少圈数，而不是加快转动
-const referenceMotion = {
-  acceleration: 1500,
-  deceleration: 2250,
-  cruise: 1750,
-  turns: 3,
-}
+const host = useTemplateRef<HTMLDivElement>('host')
 const ready = ref(false)
-const loadedImages = new Set<string>()
-const decodingImages = new Set<string>()
-const activeAnimations = new Set<Animation>()
+const failed = ref(false)
+const reels = [0, 1, 2].map(createReelPrizes)
+// 按 375px 设计稿计算投影坐标，缩放只作用于整个画布
+const layout = {
+  width: 349,
+  height: 366,
+  radius: 227.29505,
+  perspective: 1600,
+  prizeSize: 80,
+  inset: 8,
+}
 const rotations = [0, 0, 0]
-let failed = false
-let running = false
-let disposed = false
+const textures = new Map<string, Texture>()
+const meshes: PerspectiveMesh[][] = []
+let app: Application | undefined
+let observer: ResizeObserver | undefined
 let motionPreference: MediaQueryList | undefined
+let disposed = false
+let plans: ReelSpinPlan[] | undefined
+let startedAt = 0
+let resolveSpin: (() => void) | undefined
+let rejectSpin: ((error: Error) => void) | undefined
 
-/** 预先解码每种素材，避免背面的奖品首次转到前方时才触发解码 */
-async function handleImageReady(event: Event, prizeId = 'surface') {
-  if (disposed || failed || loadedImages.has(prizeId) || decodingImages.has(prizeId)) return
-  const image = event.currentTarget
-  decodingImages.add(prizeId)
-
-  try {
-    if (image instanceof HTMLImageElement && typeof image.decode === 'function') {
-      await image.decode()
-    }
-    if (disposed || failed) return
-
-    loadedImages.add(prizeId)
-    if (!ready.value && loadedImages.size === slotPrizes.length + 1) {
-      ready.value = true
-      emit('ready')
-    }
-  } catch {
-    if (!disposed) handleImageError()
-  } finally {
-    decodingImages.delete(prizeId)
-  }
+/** 加载并解码素材，图片和纹理由本组件独立持有，退出页面时统一释放 */
+async function loadDecodedImage(url: string): Promise<HTMLImageElement> {
+  const image = new Image()
+  image.src = url
+  await image.decode()
+  return image
 }
 
-/** 同一批图片只提示一次失败，重试时由页面重新挂载拨轮 */
-function handleImageError() {
-  if (failed || disposed) return
-  failed = true
+/** 将圆柱面片投影到屏幕，左右列以 24 度内倾形成弧形轨迹 */
+function updateMeshes() {
+  const halfSize = layout.prizeSize / 2
+  const columnWidth = (layout.width - layout.inset * 2) / 3
+
+  meshes.forEach((column, columnIndex) => {
+    const tilt = (columnIndex - 1) * 24 * Math.PI / 180
+    const sinTilt = Math.sin(tilt)
+    const cosTilt = Math.cos(tilt)
+    const centerX = layout.inset + columnWidth * (columnIndex + 0.5)
+
+    column.forEach((mesh, index) => {
+      const angle = (index * 18 + (rotations[columnIndex] ?? 0)) * Math.PI / 180
+      const sinAngle = Math.sin(angle)
+      const cosAngle = Math.cos(angle)
+      mesh.visible = cosAngle > 0.1
+      if (!mesh.visible) return
+
+      // 先绕圆柱横轴旋转，再后移半径并内倾，使中央奖品保持居中
+      const corners = [-halfSize, -halfSize, halfSize, -halfSize, halfSize, halfSize, -halfSize, halfSize]
+      for (let corner = 0; corner < 8; corner += 2) {
+        const x = corners[corner] ?? 0
+        const y = corners[corner + 1] ?? 0
+        const rotatedY = y * cosAngle - layout.radius * sinAngle
+        const depth = y * sinAngle + layout.radius * cosAngle - layout.radius
+        const tiltedX = x * cosTilt + depth * sinTilt
+        const tiltedZ = -x * sinTilt + depth * cosTilt
+        const scale = layout.perspective / (layout.perspective - tiltedZ)
+        corners[corner] = centerX + tiltedX * scale
+        corners[corner + 1] = layout.height / 2 + rotatedY * scale
+      }
+
+      mesh.setCorners(
+        corners[0]!, corners[1]!,
+        corners[2]!, corners[3]!,
+        corners[4]!, corners[5]!,
+        corners[6]!, corners[7]!,
+      )
+      mesh.zIndex = cosAngle
+    })
+  })
+}
+
+/** 按实际容器尺寸更新像素缓冲，转动中的角度和时间不随窗口缩放重置 */
+function resizeCanvas() {
+  const element = host.value
+  if (!app || !element || disposed) return
+  const { width, height } = element.getBoundingClientRect()
+  if (width <= 0 || height <= 0) return
+  app.renderer.resize(width, height)
+  app.stage.scale.set(width / layout.width, height / layout.height)
+  app.render()
+}
+
+/** 停稳后归一化角度并停止渲染循环，空闲页面不持续占用动画帧 */
+function finishSpin() {
+  if (!plans || !app) return
+  plans.forEach((plan, index) => { rotations[index] = plan.target })
+  plans = undefined
+  app.stop()
+  updateMeshes()
+  app.render()
+  const resolve = resolveSpin
+  resolveSpin = undefined
+  rejectSpin = undefined
+  resolve?.()
+}
+
+/** 每帧只更新现有网格，以真实时钟驱动转速而不依赖帧数累加 */
+function updateSpin() {
+  if (!plans) return
+  const elapsed = performance.now() - startedAt
+  if (elapsed >= spinDuration) {
+    finishSpin()
+    return
+  }
+  plans.forEach((plan, index) => { rotations[index] = sampleSpinAngle(plan, elapsed) })
+  updateMeshes()
+}
+
+/** 后台或减少动态效果时直接揭晓，避免后台节流让页面一直等待 */
+function handleMotionChange() {
+  if (document.hidden || motionPreference?.matches) finishSpin()
+}
+
+/** 渲染上下文丢失时终止本轮，交由页面退款并重新挂载画布 */
+function handleContextLost(event: Event) {
+  event.preventDefault()
+  app?.stop()
+  plans = undefined
+  const reject = rejectSpin
+  resolveSpin = undefined
+  rejectSpin = undefined
+  reject?.(new Error('拨轮渲染上下文已丢失'))
   ready.value = false
+  failed.value = true
   emit('error')
 }
 
-/** 动态层只插值旋转角度，弧度和随视口变化的半径交由固定父层处理 */
-function getRotorTransform(angle: number) {
-  return `rotateX(${angle}deg)`
-}
-
-/** 整轮结束后统一释放动画，避免前列停稳时单独拆除合成层 */
-function clearAnimations() {
-  activeAnimations.forEach((animation) => animation.cancel())
-  activeAnimations.clear()
-}
-
-/**
- * 保留原有加减速时长和完整速度曲线，只移除一整圈对应的匀速时间
- * @see https://github.com/ai/easings.net/blob/master/src/easings.yml
- */
-function createSpinKeyframes(start: number, end: number, remainingAngle: number) {
-  const referenceRampDuration = referenceMotion.acceleration + referenceMotion.deceleration
-  // Quad 曲线在衔接匀速段的一端斜率为 2，以半速折算对应转角
-  const peakSpeed = (360 * referenceMotion.turns + remainingAngle)
-    / (referenceMotion.cruise + referenceRampDuration / 2)
-  const { acceleration, deceleration } = referenceMotion
-  const removedAngle = 360 * (referenceMotion.turns - reelTiming.turns)
-  const cruiseDuration = referenceMotion.cruise - removedAngle / peakSpeed
-  const duration = acceleration + cruiseDuration + deceleration
-  const accelerationEnd = start - peakSpeed * acceleration / 2
-  const decelerationStart = end + peakSpeed * deceleration / 2
-
-  const keyframes: Keyframe[] = [
-    {
-      transform: getRotorTransform(start),
-      offset: 0,
-      easing: 'cubic-bezier(0.11, 0, 0.5, 0)',
-    },
-    {
-      transform: getRotorTransform(accelerationEnd),
-      offset: acceleration / duration,
-      easing: 'linear',
-    },
-    {
-      transform: getRotorTransform(decelerationStart),
-      offset: 1 - deceleration / duration,
-      easing: 'cubic-bezier(0.5, 1, 0.89, 1)',
-    },
-    {
-      transform: getRotorTransform(end),
-      offset: 1,
-    },
-  ]
-  return { keyframes, duration }
-}
-
-/** 根据每列实际转动时长安排启动，确保从左到右启动、停稳，最后一列在第 5 秒结束 */
-function createSpinDelays(durations: number[]) {
-  const [first = 0, middle = 0, last = 0] = durations
-  const lastDelay = reelTiming.duration - last
-  // 中列开始时间同时受启动顺序和停止顺序约束，取合法区间中点
-  const earliestMiddle = Math.max(0, first - middle)
-  const latestMiddle = Math.min(lastDelay, reelTiming.duration - middle)
-  return [0, (earliestMiddle + latestMiddle) / 2, lastDelay]
-}
-
-/** 页面进入后台或用户开启减少动态效果时，直接完成本轮动画 */
-function finishActiveAnimations() {
-  if (document.hidden || motionPreference?.matches) {
-    activeAnimations.forEach((animation) => animation.finish())
-  }
-}
-
-/** 三列从左到右依次启动并停在同一奖品；异常时恢复本轮开始前的位置 */
-async function spinTo(prizeId: string, instant = false) {
-  const elements = rotors.value
-  if (!ready.value || !elements || elements.length !== 3 || running) {
-    throw new Error('拨轮尚未就绪')
-  }
-
-  const targetIndices = reels.map((prizes) => prizes.findIndex((prize) => prize.id === prizeId))
-  if (targetIndices.some((index) => index < 0)) throw new Error('奖品不在当前奖池中')
-
-  running = true
-  const previousRotations = [...rotations]
-  const reduceMotion = instant || motionPreference?.matches || document.hidden
-  const plans = targetIndices.map((targetIndex, columnIndex) => {
-    const start = rotations[columnIndex] ?? 0
-    const target = -targetIndex * angleStep
-    const remainingAngle = ((start - target) % 360 + 360) % 360
-    const end = start - 360 * reelTiming.turns - remainingAngle
-    return { target, ...createSpinKeyframes(start, end, remainingAngle) }
-  })
-  const delays = createSpinDelays(plans.map((plan) => plan.duration))
-
+/** 初始化独立 WebGL 场景，首帧前上传所有奖品，避免转动到背面奖品时才上传纹理 */
+async function initialize() {
+  const candidate = new Application()
   try {
-    await Promise.all(elements.map(async (element, columnIndex) => {
-      const plan = plans[columnIndex]
-      if (!plan) throw new Error('缺少拨轮动画计划')
-      const { target, keyframes, duration } = plan
-      const finalTransform = getRotorTransform(target)
-
-      if (reduceMotion || typeof element.animate !== 'function') {
-        element.style.transform = finalTransform
-        rotations[columnIndex] = target
-        return
-      }
-
-      const animation = element.animate(
-        keyframes,
-        {
-          duration,
-          delay: delays[columnIndex] ?? 0,
-          easing: 'linear',
-          fill: 'both',
-        },
-      )
-      activeAnimations.add(animation)
-
-      await animation.finished
-      if (disposed) return
-      // 停稳时保留填充效果，等所有列停稳后再统一将终态交还普通样式
-      element.style.transform = finalTransform
-      rotations[columnIndex] = target
-    }))
-  } catch (error) {
-    clearAnimations()
-    if (!disposed) {
-      elements.forEach((element, index) => {
-        const angle = previousRotations[index] ?? 0
-        rotations[index] = angle
-        element.style.transform = getRotorTransform(angle)
-      })
+    await candidate.init({
+      width: layout.width,
+      height: layout.height,
+      preference: 'webgl',
+      backgroundAlpha: 0,
+      antialias: true,
+      resolution: 2,
+      autoDensity: true,
+      autoStart: false,
+      sharedTicker: false,
+    })
+    if (disposed) {
+      candidate.destroy({ removeView: true }, { children: true })
+      return
     }
-    throw error
-  } finally {
-    clearAnimations()
-    running = false
+    app = candidate
+    const images = await Promise.all([...slotPrizes.map((prize) => prize.image), surfaceUrl]
+      .map(loadDecodedImage))
+    if (disposed) return
+
+    slotPrizes.forEach((prize, index) => {
+      const image = images[index]
+      if (!image) throw new Error('奖品素材不完整')
+      textures.set(prize.id, new Texture({
+        source: new ImageSource({
+          resource: image,
+          autoGenerateMipmaps: true,
+          scaleMode: 'linear',
+          mipmapFilter: 'linear',
+        }),
+      }))
+    })
+
+    const scene = new Container({ sortableChildren: true, eventMode: 'none' })
+    const mask = new Graphics().roundRect(8, 28, 333, 310, 65).fill(0xffffff)
+    scene.mask = mask
+    app.stage.eventMode = 'none'
+    app.stage.addChild(scene, mask)
+    reels.forEach((prizes) => {
+      const column = prizes.map((prize) => {
+        const mesh = new PerspectiveMesh({
+          texture: textures.get(prize.id)!,
+          verticesX: 4,
+          verticesY: 4,
+        })
+        scene.addChild(mesh)
+        return mesh
+      })
+      meshes.push(column)
+    })
+    app.ticker.add(updateSpin)
+    app.canvas.setAttribute('aria-hidden', 'true')
+    app.canvas.addEventListener('webglcontextlost', handleContextLost)
+    host.value?.appendChild(app.canvas)
+    await app.renderer.prepare.upload([...textures.values()])
+    if (disposed) return
+    updateMeshes()
+    resizeCanvas()
+    observer = new ResizeObserver(resizeCanvas)
+    if (host.value) observer.observe(host.value)
+    ready.value = true
+    emit('ready')
+  } catch (error) {
+    if (import.meta.env.DEV) console.error('PixiJS 拨轮初始化失败', error)
+    if (disposed) return
+    if (!app && candidate.renderer) candidate.destroy({ removeView: true }, { children: true })
+    ready.value = false
+    failed.value = true
+    emit('error')
   }
+}
+
+/** 将三列停到中奖奖品，支持键盘和减少动态效果时立即落位 */
+async function spinTo(prizeId: string, instant = false) {
+  if (!ready.value || !app || plans || disposed) throw new Error('拨轮尚未就绪')
+  const indices = reels.map((prizes) => prizes.findIndex((prize) => prize.id === prizeId))
+  if (indices.some((index) => index < 0)) throw new Error('奖品不在当前奖池中')
+  plans = createSpinPlans(rotations, indices)
+  if (instant || motionPreference?.matches || document.hidden) {
+    finishSpin()
+    return
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    resolveSpin = resolve
+    rejectSpin = reject
+    startedAt = performance.now()
+    app!.start()
+  })
 }
 
 onMounted(() => {
   motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
-  motionPreference.addEventListener('change', finishActiveAnimations)
-  document.addEventListener('visibilitychange', finishActiveAnimations)
+  motionPreference.addEventListener('change', handleMotionChange)
+  document.addEventListener('visibilitychange', handleMotionChange)
+  void initialize()
 })
 
 onBeforeUnmount(() => {
   disposed = true
-  clearAnimations()
-  motionPreference?.removeEventListener('change', finishActiveAnimations)
-  document.removeEventListener('visibilitychange', finishActiveAnimations)
+  observer?.disconnect()
+  motionPreference?.removeEventListener('change', handleMotionChange)
+  document.removeEventListener('visibilitychange', handleMotionChange)
+  rejectSpin?.(new Error('拨轮页面已退出'))
+  resolveSpin = undefined
+  rejectSpin = undefined
+  plans = undefined
+  if (app) {
+    app.canvas.removeEventListener('webglcontextlost', handleContextLost)
+    meshes.forEach((column) => column.forEach((mesh) => mesh.geometry.destroy()))
+    app.destroy({ removeView: true }, { children: true })
+    app = undefined
+  }
+  textures.forEach((texture) => texture.destroy(true))
+  textures.clear()
+  meshes.length = 0
 })
 
 defineExpose({ spinTo })
 </script>
 
 <template>
-  <div class="slot-machine" :aria-busy="spinning || !ready">
+  <div class="pixi-slot-machine" :aria-busy="spinning || !ready">
     <img
-      class="slot-machine-surface"
+      class="pixi-slot-surface"
       :src="surfaceUrl"
       alt=""
-      width="960"
-      height="924"
       draggable="false"
-      @load="handleImageReady($event)"
-      @error="handleImageError"
     />
-    <div class="slot-machine-selection" aria-hidden="true" />
-    <div class="slot-machine-windows" :class="{ 'is-loading': !ready }" aria-hidden="true">
-      <div v-for="(prizes, columnIndex) in reels" :key="columnIndex" class="slot-reel-window">
-        <div class="slot-reel-scene">
-          <div class="slot-reel-drum">
-            <div ref="rotors" class="slot-reel-rotor">
-              <div
-                v-for="(prize, index) in prizes"
-                :key="`${prize.id}-${index}`"
-                class="slot-reel-face"
-                :style="{ transform: `rotateX(${index * angleStep}deg) translateZ(var(--reel-radius))` }"
-                :data-prize-id="prize.id"
-              >
-                <img
-                  class="slot-reel-prize"
-                  :src="prize.image"
-                  alt=""
-                  width="384"
-                  height="384"
-                  draggable="false"
-                  decoding="async"
-                  @load="handleImageReady($event, prize.id)"
-                  @error="handleImageError"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <VanLoading v-if="!ready && !failed" class="slot-machine-loading" color="#007aff" />
+    <div class="pixi-slot-selection" aria-hidden="true" />
+    <div
+      ref="host"
+      class="pixi-slot-canvas"
+      :class="{ 'is-loading': !ready }"
+      aria-hidden="true"
+    />
+    <VanLoading v-if="!ready && !failed" class="pixi-slot-loading" color="#007aff" />
   </div>
 </template>
 
 <style scoped lang="scss">
-.slot-machine {
-  // 20 个面片以 18 度间隔排列，半径由 72px 面片高度除以 2tan(9°) 得出
-  // 缩小圆柱的可见跨度，使上下奖品在轨道内部完成渐隐
-  --reel-radius: 227.29505px;
+.pixi-slot-machine {
   position: relative;
   width: calc(100% - 26px);
   height: 366px;
   isolation: isolate;
 
-  // 渐隐覆盖整个轨道，避免被内部圆角裁切后露出底图的灰色边缘
+  // 固定渐隐覆盖底图和奖品，使轨道上下自然融入页面背景
   &::after {
     position: absolute;
     z-index: 3;
@@ -301,7 +323,7 @@ defineExpose({ spinTo })
   }
 }
 
-.slot-machine-surface {
+.pixi-slot-surface {
   position: absolute;
   width: 100%;
   height: 100%;
@@ -310,7 +332,7 @@ defineExpose({ spinTo })
   user-select: none;
 }
 
-.slot-machine-selection {
+.pixi-slot-selection {
   position: absolute;
   z-index: 1;
   top: calc(50% - 39px);
@@ -324,83 +346,26 @@ defineExpose({ spinTo })
   pointer-events: none;
 }
 
-.slot-machine-windows {
+.pixi-slot-canvas {
   position: absolute;
   z-index: 2;
-  display: grid;
-  overflow: hidden;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  // 裁切窗口收进底图轨道，统一限制三列透视面片的可见边界
-  inset: 28px 8px;
-  border-radius: 18% / 32%;
-  opacity: 1;
+  inset: 0;
+  pointer-events: none;
 
   &.is-loading {
-    opacity: 0;
+    visibility: hidden;
+  }
+
+  :deep(canvas) {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 }
 
-.slot-reel-window {
-  --reel-tilt: 0deg;
-
-  // 绕纵轴对称内倾后，远离正面的面片随深度向各自轨道内侧收拢
-  &:first-child {
-    --reel-tilt: -24deg;
-  }
-
-  &:last-child {
-    --reel-tilt: 24deg;
-  }
-}
-
-.slot-reel-scene {
-  position: relative;
-  height: 100%;
-  perspective: 1600px;
-  transform-style: preserve-3d;
-}
-
-.slot-reel-drum {
+.pixi-slot-loading {
   position: absolute;
-  top: calc(50% - 36px);
-  width: 100%;
-  height: 72px;
-  transform:
-    rotateY(var(--reel-tilt))
-    translateZ(calc(-1 * var(--reel-radius)));
-  transform-style: preserve-3d;
-}
-
-.slot-reel-rotor {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  transform: rotateX(0deg);
-  transform-style: preserve-3d;
-}
-
-.slot-reel-face {
-  position: absolute;
-  display: flex;
-  height: 72px;
-  align-items: center;
-  justify-content: center;
-  backface-visibility: hidden;
-  inset: 0;
-}
-
-.slot-reel-prize {
-  display: block;
-  width: 80px;
-  height: 80px;
-  max-width: none;
-  pointer-events: none;
-  user-select: none;
-}
-
-.slot-machine-loading {
-  position: absolute;
-  z-index: 3;
+  z-index: 4;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);

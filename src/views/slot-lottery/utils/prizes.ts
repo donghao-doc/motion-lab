@@ -13,7 +13,7 @@ import pillowUrl from '@/assets/slot-lottery/prize-neck-pillow.png'
 import voucher50Url from '@/assets/slot-lottery/prize-voucher-50.png'
 import voucher20Url from '@/assets/slot-lottery/prize-voucher-20.png'
 import voucher10Url from '@/assets/slot-lottery/prize-voucher-10.png'
-import type { SlotPrize } from './types'
+import type { SlotPrize } from '../types.ts'
 
 // 顺序对应设计稿中的五行奖品，图片与名称使用同一张透明素材
 export const slotPrizes: readonly SlotPrize[] = [

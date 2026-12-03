@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
 import PageNavBar from '@/components/PageNavBar.vue'
 import LotteryReels from './components/LotteryReels.vue'
 import LotteryResultDialog from './components/LotteryResultDialog.vue'
-import { slotPrizes } from './prizes'
+import { slotPrizes } from './utils/prizes.ts'
 import type { SlotPrize } from './types'
 
 const reels = useTemplateRef<InstanceType<typeof LotteryReels>>('reels')
@@ -28,7 +28,7 @@ const buttonText = computed(() => {
 })
 const resultAnnouncement = computed(() => {
   if (spinning.value) return '正在抽奖，请等待三列拨轮停稳'
-  if (imageFailed.value) return '奖品加载失败，请点击重新加载'
+  if (imageFailed.value) return '抽奖区域加载失败，请点击重新加载'
   return result.value ? `本轮抽中${result.value.name}` : ''
 })
 let disposed = false
@@ -68,11 +68,11 @@ async function handleDraw(event: MouseEvent) {
   }
 }
 
-/** 素材失败后保留重试入口，避免按钮永久停留在加载状态 */
+/** 素材或渲染器失败后保留重试入口，避免按钮永久停留在加载状态 */
 function handleMachineError() {
   machineReady.value = false
   imageFailed.value = true
-  showFailToast('奖品加载失败，请点击重新加载')
+  showFailToast('抽奖区域加载失败，请点击重新加载')
 }
 
 onBeforeUnmount(() => {

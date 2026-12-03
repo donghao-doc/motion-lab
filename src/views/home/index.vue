@@ -10,9 +10,6 @@
     <VanButton type="primary" :to="{ name: 'slot-lottery' }">
       老虎机抽奖
     </VanButton>
-    <VanButton type="primary" :to="{ name: 'slot-lottery-pixi' }">
-      老虎机抽奖（PixiJS版）
-    </VanButton>
   </div>
 </template>
 
