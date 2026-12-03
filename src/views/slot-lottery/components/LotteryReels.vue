@@ -256,6 +256,24 @@ defineExpose({ spinTo })
   width: calc(100% - 26px);
   height: 366px;
   isolation: isolate;
+
+  // 渐隐覆盖整个轨道，避免被内部圆角裁切后露出底图的灰色边缘
+  &::after {
+    position: absolute;
+    z-index: 3;
+    background: linear-gradient(
+      to bottom,
+      #f5f6fb 10%,
+      rgb(245 246 251 / 40%) 18%,
+      transparent 36%,
+      transparent 65%,
+      rgb(245 246 251 / 60%) 82%,
+      #f5f6fb 90%
+    );
+    content: '';
+    inset: 0;
+    pointer-events: none;
+  }
 }
 
 .slot-machine-surface {
@@ -294,24 +312,6 @@ defineExpose({ spinTo })
 
   &.is-loading {
     opacity: 0;
-  }
-
-  // 固定渐隐层覆盖绘制结果，避免为每个转动中的 3D 场景建立蒙版纹理
-  &::after {
-    position: absolute;
-    z-index: 1;
-    background: linear-gradient(
-      to bottom,
-      #f5f6fb 3%,
-      rgb(245 246 251 / 40%) 12%,
-      transparent 34%,
-      transparent 68%,
-      rgb(245 246 251 / 60%) 88%,
-      #f5f6fb 97%
-    );
-    content: '';
-    inset: 0;
-    pointer-events: none;
   }
 }
 
