@@ -8,6 +8,7 @@
 // biome-ignore lint: disable
 export {}
 declare global {
+  const showDialog: typeof import('vant/es').showDialog
   const showFailToast: typeof import('vant/es').showFailToast
   const showNotify: typeof import('vant/es').showNotify
   const showToast: typeof import('vant/es').showToast

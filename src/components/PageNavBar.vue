@@ -37,6 +37,9 @@ function handleBack() {
         @click="handleBack"
       />
     </template>
+    <template #right>
+      <slot name="right" />
+    </template>
   </VanNavBar>
 </template>
 
