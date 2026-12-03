@@ -20,12 +20,16 @@ const emit = defineEmits<{
 const rotors = useTemplateRef<HTMLElement[]>('rotors')
 const reels = [0, 1, 2].map(createReelPrizes)
 const angleStep = 360 / (reels[0]?.length ?? 20)
-// 各阶段按相同比例放慢，下一列在前列加速到一半时启动，整轮约 7 秒
+// 整轮共 5 秒，通过减少匀速圈数和列间等待缩短，不压缩加减速过程
 const reelTiming = {
-  duration: 5500,
-  stagger: 750,
+  duration: 5000,
+  turns: 2,
+}
+// 保留原有速度基准，缩短时长时减少圈数，而不是加快转动
+const referenceMotion = {
   acceleration: 1500,
   deceleration: 2250,
+  cruise: 1750,
   turns: 3,
 }
 const ready = ref(false)
@@ -82,19 +86,22 @@ function clearAnimations() {
 }
 
 /**
- * 生成加速、匀速和减速关键帧，使起步柔和且各阶段速度连续
+ * 保留原有加减速时长和完整速度曲线，只移除一整圈对应的匀速时间
  * @see https://github.com/ai/easings.net/blob/master/src/easings.yml
  */
-function createSpinKeyframes(start: number, end: number): Keyframe[] {
-  const { duration, acceleration, deceleration } = reelTiming
-  const cruiseDuration = duration - acceleration - deceleration
-
+function createSpinKeyframes(start: number, end: number, remainingAngle: number) {
+  const referenceRampDuration = referenceMotion.acceleration + referenceMotion.deceleration
   // Quad 曲线在衔接匀速段的一端斜率为 2，以半速折算对应转角
-  const peakSpeed = (start - end) / (cruiseDuration + (acceleration + deceleration) / 2)
+  const peakSpeed = (360 * referenceMotion.turns + remainingAngle)
+    / (referenceMotion.cruise + referenceRampDuration / 2)
+  const { acceleration, deceleration } = referenceMotion
+  const removedAngle = 360 * (referenceMotion.turns - reelTiming.turns)
+  const cruiseDuration = referenceMotion.cruise - removedAngle / peakSpeed
+  const duration = acceleration + cruiseDuration + deceleration
   const accelerationEnd = start - peakSpeed * acceleration / 2
   const decelerationStart = end + peakSpeed * deceleration / 2
 
-  return [
+  const keyframes: Keyframe[] = [
     {
       transform: getRotorTransform(start),
       offset: 0,
@@ -115,6 +122,17 @@ function createSpinKeyframes(start: number, end: number): Keyframe[] {
       offset: 1,
     },
   ]
+  return { keyframes, duration }
+}
+
+/** 根据每列实际转动时长安排启动，确保从左到右启动、停稳，最后一列在第 5 秒结束 */
+function createSpinDelays(durations: number[]) {
+  const [first = 0, middle = 0, last = 0] = durations
+  const lastDelay = reelTiming.duration - last
+  // 中列开始时间同时受启动顺序和停止顺序约束，取合法区间中点
+  const earliestMiddle = Math.max(0, first - middle)
+  const latestMiddle = Math.min(lastDelay, reelTiming.duration - middle)
+  return [0, (earliestMiddle + latestMiddle) / 2, lastDelay]
 }
 
 /** 页面进入后台或用户开启减少动态效果时，直接完成本轮动画 */
@@ -137,13 +155,20 @@ async function spinTo(prizeId: string, instant = false) {
   running = true
   const previousRotations = [...rotations]
   const reduceMotion = instant || motionPreference?.matches || document.hidden
+  const plans = targetIndices.map((targetIndex, columnIndex) => {
+    const start = rotations[columnIndex] ?? 0
+    const target = -targetIndex * angleStep
+    const remainingAngle = ((start - target) % 360 + 360) % 360
+    const end = start - 360 * reelTiming.turns - remainingAngle
+    return { target, ...createSpinKeyframes(start, end, remainingAngle) }
+  })
+  const delays = createSpinDelays(plans.map((plan) => plan.duration))
 
   try {
     await Promise.all(elements.map(async (element, columnIndex) => {
-      const start = rotations[columnIndex] ?? 0
-      const target = -(targetIndices[columnIndex] ?? 0) * angleStep
-      const remainingAngle = ((start - target) % 360 + 360) % 360
-      const end = start - 360 * reelTiming.turns - remainingAngle
+      const plan = plans[columnIndex]
+      if (!plan) throw new Error('缺少拨轮动画计划')
+      const { target, keyframes, duration } = plan
       const finalTransform = getRotorTransform(target)
 
       if (reduceMotion || typeof element.animate !== 'function') {
@@ -153,10 +178,10 @@ async function spinTo(prizeId: string, instant = false) {
       }
 
       const animation = element.animate(
-        createSpinKeyframes(start, end),
+        keyframes,
         {
-          duration: reelTiming.duration,
-          delay: columnIndex * reelTiming.stagger,
+          duration,
+          delay: delays[columnIndex] ?? 0,
           easing: 'linear',
           fill: 'both',
         },
