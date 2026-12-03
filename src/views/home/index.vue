@@ -10,6 +10,9 @@
     <VanButton type="primary" :to="{ name: 'slot-lottery' }">
       老虎机抽奖
     </VanButton>
+    <VanButton type="primary" :to="{ name: 'danmaku' }">
+      弹幕效果
+    </VanButton>
   </div>
 </template>
 
