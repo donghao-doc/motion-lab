@@ -20,12 +20,12 @@ const emit = defineEmits<{
 const rotors = useTemplateRef<HTMLElement[]>('rotors')
 const reels = [0, 1, 2].map(createReelPrizes)
 const angleStep = 360 / (reels[0]?.length ?? 20)
-// 下一列在前一列加速到一半时启动，整轮仍保持约 5.6 秒
+// 各阶段按相同比例放慢，下一列在前列加速到一半时启动，整轮约 7 秒
 const reelTiming = {
-  duration: 4400,
-  stagger: 600,
-  acceleration: 1200,
-  deceleration: 1800,
+  duration: 5500,
+  stagger: 750,
+  acceleration: 1500,
+  deceleration: 2250,
 }
 const ready = ref(false)
 const loadedImages = new Set<string>()
