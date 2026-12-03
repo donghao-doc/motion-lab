@@ -26,43 +26,59 @@ const reelTiming = {
   stagger: 750,
   acceleration: 1500,
   deceleration: 2250,
+  turns: 3,
 }
 const ready = ref(false)
 const loadedImages = new Set<string>()
+const decodingImages = new Set<string>()
 const activeAnimations = new Set<Animation>()
 const rotations = [0, 0, 0]
-let surfaceReady = false
 let failed = false
 let running = false
 let disposed = false
 let motionPreference: MediaQueryList | undefined
 
-/** 素材未完整加载前，不向页面开放抽奖 */
-function handleImageReady(prizeId?: string) {
-  if (prizeId) loadedImages.add(prizeId)
-  else surfaceReady = true
+/** 预先解码每种素材，避免背面的奖品首次转到前方时才触发解码 */
+async function handleImageReady(event: Event, prizeId = 'surface') {
+  if (disposed || failed || loadedImages.has(prizeId) || decodingImages.has(prizeId)) return
+  const image = event.currentTarget
+  decodingImages.add(prizeId)
 
-  if (!failed && !ready.value && surfaceReady && loadedImages.size === slotPrizes.length) {
-    ready.value = true
-    emit('ready')
+  try {
+    if (image instanceof HTMLImageElement && typeof image.decode === 'function') {
+      await image.decode()
+    }
+    if (disposed || failed) return
+
+    loadedImages.add(prizeId)
+    if (!ready.value && loadedImages.size === slotPrizes.length + 1) {
+      ready.value = true
+      emit('ready')
+    }
+  } catch {
+    if (!disposed) handleImageError()
+  } finally {
+    decodingImages.delete(prizeId)
   }
 }
 
 /** 同一批图片只提示一次失败，重试时由页面重新挂载拨轮 */
 function handleImageError() {
-  if (failed) return
+  if (failed || disposed) return
   failed = true
   ready.value = false
   emit('error')
 }
 
-/** 后移圆柱并施加轴向内倾，使两侧奖品随轨道收弧且保持中央落点不变 */
+/** 动态层只插值旋转角度，弧度和随视口变化的半径交由固定父层处理 */
 function getRotorTransform(angle: number) {
-  return [
-    'rotateY(var(--reel-tilt))',
-    'translateZ(calc(-1 * var(--reel-radius)))',
-    `rotateX(${angle}deg)`,
-  ].join(' ')
+  return `rotateX(${angle}deg)`
+}
+
+/** 整轮结束后统一释放动画，避免前列停稳时单独拆除合成层 */
+function clearAnimations() {
+  activeAnimations.forEach((animation) => animation.cancel())
+  activeAnimations.clear()
 }
 
 /**
@@ -127,7 +143,7 @@ async function spinTo(prizeId: string, instant = false) {
       const start = rotations[columnIndex] ?? 0
       const target = -(targetIndices[columnIndex] ?? 0) * angleStep
       const remainingAngle = ((start - target) % 360 + 360) % 360
-      const end = start - 360 * 5 - remainingAngle
+      const end = start - 360 * reelTiming.turns - remainingAngle
       const finalTransform = getRotorTransform(target)
 
       if (reduceMotion || typeof element.animate !== 'function') {
@@ -147,19 +163,14 @@ async function spinTo(prizeId: string, instant = false) {
       )
       activeAnimations.add(animation)
 
-      try {
-        await animation.finished
-        if (disposed) return
-        // 完整圈归零后视觉位置不变，避免连续抽奖累计过大的旋转角度
-        element.style.transform = finalTransform
-        rotations[columnIndex] = target
-      } finally {
-        animation.cancel()
-        activeAnimations.delete(animation)
-      }
+      await animation.finished
+      if (disposed) return
+      // 停稳时保留填充效果，等所有列停稳后再统一将终态交还普通样式
+      element.style.transform = finalTransform
+      rotations[columnIndex] = target
     }))
   } catch (error) {
-    activeAnimations.forEach((animation) => animation.cancel())
+    clearAnimations()
     if (!disposed) {
       elements.forEach((element, index) => {
         const angle = previousRotations[index] ?? 0
@@ -169,6 +180,7 @@ async function spinTo(prizeId: string, instant = false) {
     }
     throw error
   } finally {
+    clearAnimations()
     running = false
   }
 }
@@ -181,7 +193,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true
-  activeAnimations.forEach((animation) => animation.cancel())
+  clearAnimations()
   motionPreference?.removeEventListener('change', finishActiveAnimations)
   document.removeEventListener('visibilitychange', finishActiveAnimations)
 })
@@ -198,32 +210,34 @@ defineExpose({ spinTo })
       width="960"
       height="924"
       draggable="false"
-      @load="handleImageReady()"
+      @load="handleImageReady($event)"
       @error="handleImageError"
     />
     <div class="slot-machine-selection" aria-hidden="true" />
     <div class="slot-machine-windows" :class="{ 'is-loading': !ready }" aria-hidden="true">
       <div v-for="(prizes, columnIndex) in reels" :key="columnIndex" class="slot-reel-window">
         <div class="slot-reel-scene">
-          <div ref="rotors" class="slot-reel-rotor">
-            <div
-              v-for="(prize, index) in prizes"
-              :key="`${prize.id}-${index}`"
-              class="slot-reel-face"
-              :style="{ transform: `rotateX(${index * angleStep}deg) translateZ(var(--reel-radius))` }"
-              :data-prize-id="prize.id"
-            >
-              <img
-                class="slot-reel-prize"
-                :src="prize.image"
-                alt=""
-                width="384"
-                height="384"
-                draggable="false"
-                decoding="async"
-                @load="handleImageReady(prize.id)"
-                @error="handleImageError"
-              />
+          <div class="slot-reel-drum">
+            <div ref="rotors" class="slot-reel-rotor">
+              <div
+                v-for="(prize, index) in prizes"
+                :key="`${prize.id}-${index}`"
+                class="slot-reel-face"
+                :style="{ transform: `rotateX(${index * angleStep}deg) translateZ(var(--reel-radius))` }"
+                :data-prize-id="prize.id"
+              >
+                <img
+                  class="slot-reel-prize"
+                  :src="prize.image"
+                  alt=""
+                  width="384"
+                  height="384"
+                  draggable="false"
+                  decoding="async"
+                  @load="handleImageReady($event, prize.id)"
+                  @error="handleImageError"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -281,20 +295,28 @@ defineExpose({ spinTo })
   &.is-loading {
     opacity: 0;
   }
+
+  // 固定渐隐层覆盖绘制结果，避免为每个转动中的 3D 场景建立蒙版纹理
+  &::after {
+    position: absolute;
+    z-index: 1;
+    background: linear-gradient(
+      to bottom,
+      #f5f6fb 3%,
+      rgb(245 246 251 / 40%) 12%,
+      transparent 34%,
+      transparent 68%,
+      rgb(245 246 251 / 60%) 88%,
+      #f5f6fb 97%
+    );
+    content: '';
+    inset: 0;
+    pointer-events: none;
+  }
 }
 
 .slot-reel-window {
   --reel-tilt: 0deg;
-  overflow: hidden;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 3%,
-    #0009 12%,
-    #000 34%,
-    #000 68%,
-    #0006 88%,
-    transparent 97%
-  );
 
   // 绕纵轴对称内倾后，远离正面的面片随深度向各自轨道内侧收拢
   &:first-child {
@@ -310,17 +332,25 @@ defineExpose({ spinTo })
   position: relative;
   height: 100%;
   perspective: 1600px;
+  transform-style: preserve-3d;
 }
 
-.slot-reel-rotor {
+.slot-reel-drum {
   position: absolute;
   top: calc(50% - 36px);
   width: 100%;
   height: 72px;
   transform:
     rotateY(var(--reel-tilt))
-    translateZ(calc(-1 * var(--reel-radius)))
-    rotateX(0deg);
+    translateZ(calc(-1 * var(--reel-radius)));
+  transform-style: preserve-3d;
+}
+
+.slot-reel-rotor {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  transform: rotateX(0deg);
   transform-style: preserve-3d;
 }
 
