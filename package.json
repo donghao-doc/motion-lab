@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "normalize.css": "^8.0.1",
+    "pixi.js": "^8.23.0",
     "vant": "^4.10.2",
     "vue": "^3.5.46",
     "vue-router": "^5.5.3"
