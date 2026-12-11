@@ -24,6 +24,11 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/slot-lottery/index.vue'),
   },
   {
+    path: '/scratch-card',
+    name: 'scratch-card',
+    component: () => import('@/views/scratch-card/index.vue'),
+  },
+  {
     path: '/danmaku',
     name: 'danmaku',
     component: () => import('@/views/danmaku/index.vue'),

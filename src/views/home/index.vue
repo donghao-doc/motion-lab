@@ -13,6 +13,9 @@
     <VanButton type="primary" :to="{ name: 'danmaku' }">
       弹幕效果
     </VanButton>
+    <VanButton type="primary" :to="{ name: 'scratch-card' }">
+      刮刮卡
+    </VanButton>
   </div>
 </template>
 
