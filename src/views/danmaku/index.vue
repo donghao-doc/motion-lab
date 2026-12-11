@@ -1,42 +1,31 @@
 <script setup lang="ts">
-import { computed, shallowRef, ref } from 'vue'
+import { computed, shallowRef, ref, useTemplateRef } from 'vue'
 import lakeImageUrl from '@/assets/danmaku/alpine-lake.jpg'
 import PageNavBar from '@/components/PageNavBar.vue'
+import { useDanmaku } from './composables/useDanmaku'
+import type { DanmakuMessage } from './types'
 
-/** 图片上独立滚动的一条弹幕 */
-interface DanmakuMessage {
-  // 每次发送时递增，让对应轨道从图片右侧重新开始
-  id: number
-  // 用户输入或预设的图片评论，以纯文本展示
-  text: string
-  // 区分用户发送的弹幕，使用蓝色强调
-  own: boolean
-}
-
-// 每条轨道仅展示一条消息，避免长弹幕在同一行相互追尾
+// 消息按发送顺序保留，新消息优先寻找可以立即入场的轨道
 const messages = shallowRef<DanmakuMessage[]>([
   { id: 0, text: '这个湖也太清澈了', own: false },
   { id: 1, text: '想在这里待一整天', own: false },
   { id: 2, text: '像走进了电影里', own: false },
   { id: 3, text: '把这份宁静收藏了', own: true },
 ])
+const stage = useTemplateRef<HTMLElement>('stage')
+const measurement = useTemplateRef<HTMLSpanElement>('measurement')
+const { lanes, vPosition } = useDanmaku(messages, stage, measurement)
 const draft = ref('')
 const announcement = ref('')
 const canSend = computed(() => draft.value.trim().length > 0)
 let nextMessageId = messages.value.length
-let nextLane = 0
 
-/** 将评论轮流送入四条轨道，替换对应轨道并清空输入 */
+/** 追加评论到播放队列，保留正在展示的弹幕及其动画进度 */
 function handleSend() {
   const text = draft.value.trim()
   if (!text) return
 
-  messages.value = messages.value.map((message, index) =>
-    index === nextLane
-      ? { id: nextMessageId++, text, own: true }
-      : message,
-  )
-  nextLane = (nextLane + 1) % messages.value.length
+  messages.value = [...messages.value, { id: nextMessageId++, text, own: true }]
   draft.value = ''
   announcement.value = `已发送：${text}`
 }
@@ -57,7 +46,7 @@ function handleEnter(event: KeyboardEvent) {
     <section class="danmaku-content" aria-label="图片弹幕">
       <p class="danmaku-description">看风景，也看大家的心情</p>
 
-      <figure class="danmaku-stage">
+      <figure ref="stage" class="danmaku-stage">
         <img
           class="danmaku-image"
           :src="lakeImageUrl"
@@ -67,19 +56,31 @@ function handleEnter(event: KeyboardEvent) {
           fetchpriority="high"
         />
         <div class="danmaku-tracks" aria-label="当前弹幕">
+          <span ref="measurement" class="danmaku-measurement" aria-hidden="true" />
           <div
-            v-for="(message, index) in messages"
+            v-for="(lane, index) in lanes"
             :key="index"
             class="danmaku-track"
           >
             <span
-              :key="message.id"
+              v-for="flight in lane.flights"
+              :key="flight.id"
+              v-position="flight"
               class="danmaku-message"
-              :class="{
-                'is-own': message.own,
-                'is-new': message.id >= 4,
-              }"
-            >{{ message.text }}</span>
+              :class="{ 'is-own': flight.message.own }"
+            >{{ flight.message.text }}</span>
+            <div
+              class="danmaku-static-track"
+              tabindex="0"
+              :aria-label="`第 ${index + 1} 行弹幕，可横向滚动查看`"
+            >
+              <span
+                v-for="message in lane.messages"
+                :key="message.id"
+                class="danmaku-static-message"
+                :class="{ 'is-own': message.own }"
+              >{{ message.text }}</span>
+            </div>
           </div>
         </div>
       </figure>
@@ -159,7 +160,6 @@ function handleEnter(event: KeyboardEvent) {
 
 .danmaku-stage {
   position: relative;
-  container-type: inline-size;
   overflow: hidden;
   aspect-ratio: 355 / 537;
   margin: 0;
@@ -186,21 +186,21 @@ function handleEnter(event: KeyboardEvent) {
 .danmaku-track {
   position: relative;
   height: 55px;
+}
 
-  &:nth-child(1) {
-    --initial-delay: -8.9s;
-  }
+.danmaku-message,
+.danmaku-static-message,
+.danmaku-measurement {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 28px;
+  text-shadow: 0 2px 4px #183c5b99;
+  white-space: nowrap;
 
-  &:nth-child(2) {
-    --initial-delay: -5s;
-  }
-
-  &:nth-child(3) {
-    --initial-delay: -9.2s;
-  }
-
-  &:nth-child(4) {
-    --initial-delay: -5s;
+  &.is-own {
+    color: #52b9ff;
+    text-shadow: 0 1px 3px #153855;
   }
 }
 
@@ -208,24 +208,16 @@ function handleEnter(event: KeyboardEvent) {
   position: absolute;
   top: 0;
   left: 0;
-  max-width: none;
-  color: #fff;
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 28px;
-  text-shadow: 0 2px 4px #183c5b99;
-  white-space: nowrap;
-  animation: danmaku-drift 14s linear infinite;
-  animation-delay: var(--initial-delay);
+}
 
-  &.is-own {
-    color: #52b9ff;
-    text-shadow: 0 1px 3px #153855;
-  }
+.danmaku-measurement {
+  position: absolute;
+  width: max-content;
+  visibility: hidden;
+}
 
-  &.is-new {
-    animation-delay: 0s;
-  }
+.danmaku-static-track {
+  display: none;
 }
 
 .danmaku-composer {
@@ -302,24 +294,22 @@ function handleEnter(event: KeyboardEvent) {
   white-space: nowrap;
 }
 
-@keyframes danmaku-drift {
-  from {
-    transform: translateX(100cqw);
-  }
-
-  to {
-    transform: translateX(-100%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .danmaku-message {
-    position: relative;
-    display: block;
-    overflow: hidden;
+    display: none;
+  }
+
+  // 减少动态效果时保留全部评论，可手动横向查看本行新增内容
+  .danmaku-static-track {
+    display: flex;
+    overflow-x: auto;
+    gap: 24px;
     margin-inline: 24px;
-    text-overflow: ellipsis;
-    animation: none;
+    pointer-events: auto;
+  }
+
+  .danmaku-static-message {
+    flex: 0 0 auto;
   }
 }
 </style>
