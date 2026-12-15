@@ -16,6 +16,9 @@
     <VanButton type="primary" :to="{ name: 'scratch-card' }">
       刮刮卡
     </VanButton>
+    <VanButton type="primary" :to="{ name: 'frame-animation' }">
+      序列帧动画
+    </VanButton>
   </div>
 </template>
 

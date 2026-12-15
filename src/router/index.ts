@@ -33,6 +33,11 @@ const routes: RouteRecordRaw[] = [
     name: 'danmaku',
     component: () => import('@/views/danmaku/index.vue'),
   },
+  {
+    path: '/frame-animation',
+    name: 'frame-animation',
+    component: () => import('@/views/frame-animation/index.vue'),
+  },
 ]
 
 export default createRouter({
