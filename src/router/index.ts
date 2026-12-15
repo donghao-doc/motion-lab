@@ -38,6 +38,11 @@ const routes: RouteRecordRaw[] = [
     name: 'frame-animation',
     component: () => import('@/views/frame-animation/index.vue'),
   },
+  {
+    path: '/mini-game',
+    name: 'mini-game',
+    component: () => import('@/views/mini-game/index.vue'),
+  },
 ]
 
 export default createRouter({

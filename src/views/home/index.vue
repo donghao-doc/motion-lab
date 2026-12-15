@@ -19,6 +19,9 @@
     <VanButton type="primary" :to="{ name: 'frame-animation' }">
       序列帧动画
     </VanButton>
+    <VanButton type="primary" :to="{ name: 'mini-game' }">
+      小游戏
+    </VanButton>
   </div>
 </template>
 
