@@ -1,37 +1,10 @@
-import { Application, Container, Sprite, Spritesheet, Texture } from 'pixi.js'
-import back from '@/assets/mini-game/basket/back.png'
-import front from '@/assets/mini-game/basket/front.png'
-import collect from '@/assets/mini-game/fx/collect.png'
-import poof from '@/assets/mini-game/fx/poof.png'
-import collectData from '@/assets/mini-game/fx/collect.json'
-import poofData from '@/assets/mini-game/fx/poof.json'
-import { icons } from './art'
+import { Application, Container, Sprite, Spritesheet, type Texture } from 'pixi.js'
+import { collectData, getGameTextures, poofData } from '@/utils/preloader/game'
 import { basketWidth, items, width, type Drop, type Round } from './round'
-
-/** 解码当前页面使用的透明素材，避免全局缓存跨页面持有纹理 */
-async function loadTextures() {
-  const urls = {
-    ...icons,
-    back,
-    front,
-    collect,
-    poof,
-  }
-  const keys = Object.keys(urls) as (keyof typeof urls)[]
-  const images = await Promise.all(keys.map(async key => {
-    const image = new Image()
-    image.src = urls[key]
-    await image.decode()
-    return image
-  }))
-  return Object.fromEntries(
-    keys.map((key, index) => [key, Texture.from(images[index]!, true)]),
-  ) as Record<keyof typeof urls, Texture>
-}
 
 /** 将掉落进度映射到当前视口。所有动画共享局内时钟，暂停时保持在原帧 */
 export async function createScene(host: HTMLElement, signal: AbortSignal) {
-  const textures = await loadTextures()
+  const textures = getGameTextures()
   const app = new Application()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const sheets = {
@@ -39,11 +12,10 @@ export async function createScene(host: HTMLElement, signal: AbortSignal) {
     poof: new Spritesheet(textures.poof, poofData),
   }
 
-  /** 纹理由本场景独占，销毁切片后再释放对应的图集源 */
+  /** 仅销毁场景和图集切片，底层纹理由 Pixi Assets 跨页面复用 */
   function destroy() {
     if (app.renderer) app.destroy(true, { children: true })
     Object.values(sheets).forEach(sheet => sheet.destroy())
-    Object.values(textures).forEach(texture => texture.destroy(true))
   }
 
   try {

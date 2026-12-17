@@ -9,8 +9,7 @@ import {
   useTemplateRef,
 } from 'vue'
 import type { Ticker } from 'pixi.js'
-import heart from '@/assets/mini-game/ui/heart.png'
-import emptyHeart from '@/assets/mini-game/ui/heart-empty.png'
+import { getGameImages } from '@/utils/preloader/game'
 import { GameAudio } from './audio'
 import { createScene } from './scene'
 import { lives, multiplier, Round, width, type Drop } from './round'
@@ -29,6 +28,10 @@ interface Feedback {
   id: number
 }
 
+const images = getGameImages()
+const gardenImage = `url("${images.garden}")`
+const lossImage = `url("${images.lifeLoss}")`
+const glintImage = `url("${images.glint}")`
 const host = useTemplateRef('host')
 const phase = ref<Phase>('menu')
 const ready = ref(false)
@@ -248,17 +251,17 @@ onBeforeUnmount(() => {
       <template v-if="phase !== 'menu'">
         <header class="hud" :inert="phase === 'paused' || phase === 'result'">
           <span class="score">
-            <img src="@/assets/mini-game/ui/star.png" alt="得分" />
+            <img :src="images.star" alt="得分" />
             <b :key="round.score">{{ round.score }}</b>
           </span>
           <span class="hearts" :aria-label="`剩余 ${round.hearts} 次机会`">
             <span v-for="n in lives" :key="n" class="heart">
-              <img :src="round.hearts >= n ? heart : emptyHeart" alt="" />
+              <img :src="round.hearts >= n ? images.heart : images.emptyHeart" alt="" />
               <i v-if="round.hearts < n"></i>
             </span>
           </span>
           <span class="time" :class="{ 'is-urgent': seconds <= 10 }">
-            <img src="@/assets/mini-game/ui/clock.png" alt="剩余时间" />
+            <img :src="images.clock" alt="剩余时间" />
             {{ seconds }}s
           </span>
           <button
@@ -267,7 +270,7 @@ onBeforeUnmount(() => {
             aria-label="暂停游戏"
             @click="pause"
           >
-            <img src="@/assets/mini-game/ui/pause.png" alt="" />
+            <img :src="images.pause" alt="" />
           </button>
         </header>
         <div v-if="phase === 'countdown'" class="countdown">
@@ -324,7 +327,7 @@ onBeforeUnmount(() => {
   container-type: inline-size;
   overflow: hidden;
   color: #79351d;
-  background: url('@/assets/mini-game/scene/garden.jpg') center / 100% 100%;
+  background: v-bind(gardenImage) center / 100% 100%;
   font-family: ui-rounded, 'Arial Rounded MT Bold', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -381,7 +384,7 @@ onBeforeUnmount(() => {
     position: absolute;
     width: 14cqw;
     aspect-ratio: 1;
-    background: url('@/assets/mini-game/fx/life-loss.png') 0 0 / 400% 200%;
+    background: v-bind(lossImage) 0 0 / 400% 200%;
     animation: break-heart 480ms steps(1) forwards;
   }
 }
@@ -451,7 +454,7 @@ onBeforeUnmount(() => {
     width: 2.6cqw;
     height: 2.6cqw;
     margin: 0 1.4cqw;
-    background: url('@/assets/mini-game/particles/glint.png') center / contain no-repeat;
+    background: v-bind(glintImage) center / contain no-repeat;
   }
 
   &.is-loss {

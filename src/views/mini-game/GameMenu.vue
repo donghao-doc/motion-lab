@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
-import { icons } from './art'
+import { getGameImages } from '@/utils/preloader/game'
 import { items, lives, type Round } from './round'
 
 defineProps<{
@@ -22,6 +22,9 @@ defineProps<{
 
 defineEmits(['start', 'resume', 'menu', 'retry', 'sound'])
 const rules = useTemplateRef('rules')
+const images = getGameImages()
+const buttonImage = `url("${images.button}")`
+const dialogImage = `url("${images.dialog}")`
 </script>
 
 <template>
@@ -36,18 +39,18 @@ const rules = useTemplateRef('rules')
       <h1>小游戏</h1>
       <p>左右滑动接美妆，躲开炸弹</p>
       <div class="illustration" aria-hidden="true">
-        <img class="basket-back" src="@/assets/mini-game/basket/back.png" alt="" />
-        <img class="cleanser" :src="icons.cleanser" alt="" />
-        <img class="lotion" :src="icons.lotion" alt="" />
-        <img class="serum" :src="icons.serum" alt="" />
-        <img class="lipstick" :src="icons.lipstick" alt="" />
-        <img class="cream" :src="icons.cream" alt="" />
-        <img class="basket-front" src="@/assets/mini-game/basket/front.png" alt="" />
-        <img class="glint" src="@/assets/mini-game/particles/glint.png" alt="" />
-        <img class="petal" src="@/assets/mini-game/particles/petal.png" alt="" />
+        <img class="basket-back" :src="images.back" alt="" />
+        <img class="cleanser" :src="images.cleanser" alt="" />
+        <img class="lotion" :src="images.lotion" alt="" />
+        <img class="serum" :src="images.serum" alt="" />
+        <img class="lipstick" :src="images.lipstick" alt="" />
+        <img class="cream" :src="images.cream" alt="" />
+        <img class="basket-front" :src="images.front" alt="" />
+        <img class="glint" :src="images.glint" alt="" />
+        <img class="petal" :src="images.petal" alt="" />
       </div>
       <div class="best">
-        <img src="@/assets/mini-game/ui/star.png" alt="" />
+        <img :src="images.star" alt="" />
         最高分 {{ best }}
       </div>
       <button v-if="failed" class="action" @click="$emit('retry')">加载失败，重试</button>
@@ -95,7 +98,7 @@ const rules = useTemplateRef('rules')
     <p>60 秒内左右滑动，移动花篮接住美妆。</p>
     <div class="catalog">
       <span v-for="(item, key) in items" :key="key">
-        <img :src="icons[key]" :alt="item.name" />
+        <img :src="images[key]" :alt="item.name" />
         {{ item.points > 0 ? '+' : '' }}{{ item.points }}
       </span>
     </div>
@@ -245,7 +248,7 @@ p {
   width: 51cqw;
   height: 12.5cqw;
   margin-top: 4cqw;
-  background: url('@/assets/mini-game/ui/button-primary.png') center / 100% 100% no-repeat;
+  background: v-bind(buttonImage) center / 100% 100% no-repeat;
   color: #69251a;
   font-size: 4.7cqw;
   letter-spacing: 0.08em;
@@ -262,7 +265,7 @@ p {
   box-sizing: border-box;
   width: 84cqw;
   padding: 13cqw 5cqw 6cqw;
-  background: url('@/assets/mini-game/ui/dialog.png') center / 100% 100% no-repeat;
+  background: v-bind(dialogImage) center / 100% 100% no-repeat;
   color: #79351d;
   animation: appear 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }

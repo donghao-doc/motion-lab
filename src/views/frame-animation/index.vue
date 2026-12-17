@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import PageNavBar from '@/components/PageNavBar.vue'
-import poster from '@/assets/frame-animation/idle/000.webp'
+import { getFrame } from '@/utils/preloader/frame'
+import posterUrl from '@/assets/frame-animation/idle/000.webp'
 import { createFrameAnimationPlayer } from './player'
 import DeviceSettings from './DeviceSettings.vue'
 
+const poster = URL.createObjectURL(getFrame(posterUrl))
 const host = useTemplateRef<HTMLSpanElement>('host')
 const connected = ref(false)
 const busy = ref(false)
@@ -66,7 +68,10 @@ async function toggleConnection() {
 }
 
 onMounted(initialize)
-onBeforeUnmount(() => controller?.abort())
+onBeforeUnmount(() => {
+  controller?.abort()
+  URL.revokeObjectURL(poster)
+})
 </script>
 
 <template>

@@ -23,7 +23,12 @@ const demos = [
 <template>
   <div class="home-page">
     <header class="home-brand">
-      <img class="brand-logo" src="@/assets/home/logo.webp" alt="" />
+      <img
+        data-home-logo
+        class="brand-logo"
+        src="@/assets/home/logo.webp"
+        alt=""
+      />
       <div>
         <h1 class="brand-name">Motion Lab</h1>
         <p class="brand-description">交互动效实验室</p>
@@ -318,7 +323,19 @@ const demos = [
   }
 }
 
+// 启动转场期间为飞入的 Logo 留出位置，卡片等转场结束再入场
+main[inert] .brand-logo,
+main[inert] .demo-grid {
+  visibility: hidden;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  main[inert] .demo-card,
+  main[inert] .demo-image,
+  main[inert] .danmaku-bubble {
+    animation-play-state: paused;
+  }
+
   .demo-card {
     animation: card-enter 320ms ease-out calc(var(--order) * 35ms) backwards;
   }
