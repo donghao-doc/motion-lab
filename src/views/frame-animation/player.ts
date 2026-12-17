@@ -1,8 +1,8 @@
 import { AnimatedSprite, Application, Texture } from 'pixi.js'
-import { frameEntries, getFrame } from '@/utils/preloader/frame'
+import { frameUrls, getFrame } from '@/utils/preloader/frame'
 
 /** 待机和已连接循环播放，另两段分别处理出仓和回仓 */
-type Clip = 'idle' | 'connect' | 'connected' | 'disconnect'
+type Clip = keyof typeof frameUrls
 
 const nextClip: Record<Clip, Clip> = {
   idle: 'connect',
@@ -40,7 +40,7 @@ export async function createFrameAnimationPlayer(host: HTMLElement, signal: Abor
 
   /** 并行解码时按原始索引回填，确保位图按帧号播放 */
   async function loadClip(clip: Clip) {
-    const urls = frameEntries.filter(([path]) => path.includes(`/${clip}/`))
+    const urls = frameUrls[clip]
     const frames: Texture[] = []
     let cursor = 0
 
@@ -48,8 +48,7 @@ export async function createFrameAnimationPlayer(host: HTMLElement, signal: Abor
     async function decode() {
       while (cursor < urls.length && !signal.aborted) {
         const index = cursor++
-        const [, url] = urls[index]!
-        const blob = getFrame(url)
+        const blob = getFrame(urls[index]!)
         const bitmap = await createImageBitmap(blob, {
           resizeWidth: size,
           resizeHeight: size,

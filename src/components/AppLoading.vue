@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { logoUrl } from '@/config/assets'
 
 const emit = defineEmits<{
   // 可挂载目标页面并测量首页 Logo 的落点
@@ -100,7 +101,7 @@ onBeforeUnmount(() => {
       <div class="artwork" aria-hidden="true">
         <div class="orbit" />
         <div class="mark">
-          <img ref="logo" src="@/assets/home/logo.webp" alt="" />
+          <img ref="logo" :src="logoUrl" alt="" />
         </div>
         <div class="orbit is-front">
           <i class="planet" />

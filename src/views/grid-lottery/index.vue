@@ -1,28 +1,21 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import PageNavBar from '@/components/PageNavBar.vue'
-import earbudsUrl from '@/assets/grid-lottery/prize-earbuds.png'
-import coffeeUrl from '@/assets/grid-lottery/prize-coffee.png'
-import voucherUrl from '@/assets/grid-lottery/prize-voucher.png'
-import points100Url from '@/assets/grid-lottery/prize-points-100.png'
-import mysteryBoxUrl from '@/assets/grid-lottery/prize-mystery-box.png'
-import membershipUrl from '@/assets/grid-lottery/prize-membership.png'
-import goodLuckUrl from '@/assets/grid-lottery/prize-good-luck.png'
-import points50Url from '@/assets/grid-lottery/prize-points-50.png'
+import { getImageUrl } from '@/config/assets'
 import LotteryResultDialog from './components/LotteryResultDialog.vue'
 import { createDrawSequence } from './utils/draw-sequence.ts'
 import type { LotteryPrize } from './types'
 
 // 从左上角开始按顺时针排列，与轮转路径共用同一索引
 const prizes: LotteryPrize[] = [
-  { name: '无线耳机', image: earbudsUrl },
-  { name: '一杯咖啡', image: coffeeUrl },
-  { name: '10元礼券', image: voucherUrl },
-  { name: '惊喜盲盒', image: mysteryBoxUrl },
-  { name: '50积分', image: points50Url },
-  { name: '下次好运', image: goodLuckUrl, isEmpty: true },
-  { name: '会员体验', image: membershipUrl },
-  { name: '100积分', image: points100Url },
+  { name: '无线耳机', image: getImageUrl('grid-lottery/prize-earbuds.png') },
+  { name: '一杯咖啡', image: getImageUrl('grid-lottery/prize-coffee.png') },
+  { name: '10元礼券', image: getImageUrl('grid-lottery/prize-voucher.png') },
+  { name: '惊喜盲盒', image: getImageUrl('grid-lottery/prize-mystery-box.png') },
+  { name: '50积分', image: getImageUrl('grid-lottery/prize-points-50.png') },
+  { name: '下次好运', image: getImageUrl('grid-lottery/prize-good-luck.png'), isEmpty: true },
+  { name: '会员体验', image: getImageUrl('grid-lottery/prize-membership.png') },
+  { name: '100积分', image: getImageUrl('grid-lottery/prize-points-100.png') },
 ]
 
 // 按三行三列渲染，中央空位用于放置抽奖按钮

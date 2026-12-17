@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
-import headingCloverUrl from '@/assets/wheel-lottery/heading-clover.png'
+import { getImageUrl } from '@/config/assets'
 import PageNavBar from '@/components/PageNavBar.vue'
 import LotteryWheel from './components/LotteryWheel.vue'
 import LotteryResultDialog from './components/LotteryResultDialog.vue'
 import type { LotteryPrize } from './types'
+
+const headingCloverUrl = getImageUrl('wheel-lottery/heading-clover.png')
 
 // 数组索引即扇区索引，第一个奖品初始位于顶部指针下方
 const prizes: LotteryPrize[] = [

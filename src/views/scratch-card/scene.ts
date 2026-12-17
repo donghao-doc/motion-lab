@@ -8,8 +8,10 @@ import {
   type TextStyleOptions,
   type Texture,
 } from 'pixi.js'
-import coverUrl from '@/assets/scratch-card/scratch-cover.jpg'
-import revealUrl from '@/assets/scratch-card/scratch-reveal.jpg'
+import { getImageUrl } from '@/config/assets'
+
+const coverUrl = getImageUrl('scratch-card/scratch-cover.jpg')
+const revealUrl = getImageUrl('scratch-card/scratch-reveal.jpg')
 
 // 使用固定设计坐标计算轨迹与面积，画布只在显示时按容器宽度缩放
 const stageSize = 270

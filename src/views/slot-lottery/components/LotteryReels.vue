@@ -2,10 +2,12 @@
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { Application, Container, Graphics, ImageSource, PerspectiveMesh, Texture } from 'pixi.js'
 import 'pixi.js/prepare'
-import surfaceUrl from '@/assets/slot-lottery/reel-surface.png'
+import { getImageUrl } from '@/config/assets'
 import { createReelPrizes, slotPrizes } from '../utils/prizes.ts'
 import { createSpinPlans, sampleSpinAngle, spinDuration } from '../utils/motion.ts'
 import type { ReelSpinPlan } from '../utils/motion.ts'
+
+const surfaceUrl = getImageUrl('slot-lottery/reel-surface.png')
 
 /** PixiJS 拨轮向页面提供的开奖状态 */
 interface LotteryReelsProps {
@@ -46,9 +48,10 @@ let startedAt = 0
 let resolveSpin: (() => void) | undefined
 let rejectSpin: ((error: Error) => void) | undefined
 
-/** 加载并解码素材，图片和纹理由本组件独立持有，退出页面时统一释放 */
+/** 以匿名跨域方式解码 COS 图片，允许 WebGL 将其用作拨轮纹理 */
 async function loadDecodedImage(url: string): Promise<HTMLImageElement> {
   const image = new Image()
+  image.crossOrigin = 'anonymous'
   image.src = url
   await image.decode()
   return image

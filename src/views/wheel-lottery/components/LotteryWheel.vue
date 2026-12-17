@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, useTemplateRef } from 'vue'
-import wheelImageUrl from '@/assets/wheel-lottery/wheel-disc.png'
-import pointerImageUrl from '@/assets/wheel-lottery/pointer.png'
+import { getImageUrl } from '@/config/assets'
+
+const wheelImageUrl = getImageUrl('wheel-lottery/wheel-disc.png')
+const pointerImageUrl = getImageUrl('wheel-lottery/pointer.png')
 
 defineProps<{
   // 当前是否正在抽奖

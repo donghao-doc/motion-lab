@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, shallowRef, ref, useTemplateRef } from 'vue'
-import lakeImageUrl from '@/assets/danmaku/alpine-lake.jpg'
+import { getImageUrl } from '@/config/assets'
 import PageNavBar from '@/components/PageNavBar.vue'
 import { useDanmaku } from './composables/useDanmaku'
 import type { DanmakuMessage } from './types'
+
+const lakeImageUrl = getImageUrl('danmaku/alpine-lake.jpg')
 
 // 消息按发送顺序保留，新消息优先寻找可以立即入场的轨道
 const messages = shallowRef<DanmakuMessage[]>([

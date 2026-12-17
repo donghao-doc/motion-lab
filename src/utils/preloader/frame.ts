@@ -1,13 +1,21 @@
+import { getImageUrl } from '@/config/assets'
 import { reqAssetBlob } from './request'
 
-const files = import.meta.glob<string>('@/assets/frame-animation/*/*.webp', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-})
+/** COS 各片段都从 000.webp 开始，按三位帧号连续排列 */
+function createFrameUrls(clip: string, count: number) {
+  return Array.from({ length: count }, (_, index) => {
+    const number = String(index).padStart(3, '0')
+    return getImageUrl(`frame-animation/${clip}/${number}.webp`)
+  })
+}
 
-// 根据源文件名排序，避免生产构建的哈希文件名改变播放顺序
-export const frameEntries = Object.entries(files).sort(([a], [b]) => a.localeCompare(b))
+// 预加载队列和播放器共用同一份片段清单，顺序与原目录排序一致
+export const frameUrls = {
+  connect: createFrameUrls('connect', 132),
+  connected: createFrameUrls('connected', 120),
+  disconnect: createFrameUrls('disconnect', 108),
+  idle: createFrameUrls('idle', 120),
+}
 
 // 跨页面只保留压缩数据，位图由播放器按片段解码和释放
 const frames = new Map<string, Blob>()

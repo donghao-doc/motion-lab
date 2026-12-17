@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { TextStyleOptions } from 'pixi.js'
+import { getImageUrl } from '@/config/assets'
 import { createScratchCardScene, type ScratchCardScene } from '../scene'
+
+const letterBackground = `url("${getImageUrl('scratch-card/letter-paper.jpg')}")`
 
 /** 由页面配置的揭晓文案及 PixiJS 文字样式 */
 interface ScratchCardProps {
@@ -147,7 +150,7 @@ defineExpose({ reset })
   padding: 32px 18px 29px;
   border: 1px solid rgb(255 255 255 / 75%);
   border-radius: 20px;
-  background: #fcf8f1 url('@/assets/scratch-card/letter-paper.jpg') center / 100% 100%;
+  background: #fcf8f1 v-bind(letterBackground) center / 100% 100%;
   box-shadow: 0 4px 7px rgb(97 61 78 / 10%), 0 1px 2px rgb(97 61 78 / 4%);
 }
 

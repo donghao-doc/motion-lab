@@ -1,4 +1,4 @@
-import { frameEntries, reqFrame } from './frame'
+import { frameUrls, reqFrame } from './frame'
 import { gameUrls, preloadGameImage } from './game'
 
 /** 按资源地址执行单项加载，完成后由队列累计进度 */
@@ -41,7 +41,7 @@ export async function preload(onProgress: (percent: number) => void) {
   }
 
   const results = await Promise.allSettled([
-    ...workers(frameEntries.map(([, url]) => url), 6, 95, reqFrame),
+    ...workers(Object.values(frameUrls).flat(), 6, 95, reqFrame),
     ...workers(gameUrls, 2, 5, preloadGameImage),
   ])
   const failure = results.find(result => result.status === 'rejected')

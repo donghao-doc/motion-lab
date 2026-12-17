@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ref, shallowRef, useTemplateRef } from 'vue'
 import type { TextStyleOptions } from 'pixi.js'
+import { getImageUrl } from '@/config/assets'
 import PageNavBar from '@/components/PageNavBar.vue'
 import ScratchCard from './components/ScratchCard.vue'
+
+const pageBackground = `url("${getImageUrl('scratch-card/page-background.jpg')}")`
 
 // 修改此处即可调整揭晓内容与文字样式，更新时会保留已有刮擦进度
 const revealText = ref('慢一点，也很好')
@@ -64,7 +67,7 @@ function handleReset() {
   --van-nav-bar-title-text-color: #352337;
   box-sizing: border-box;
   min-height: 100svh;
-  background: #fcf9f8 url('@/assets/scratch-card/page-background.jpg') center / 100% 100%;
+  background: #fcf9f8 v-bind(pageBackground) center / 100% 100%;
   color: #352337;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   -webkit-tap-highlight-color: transparent;

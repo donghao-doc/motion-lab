@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import PageNavBar from '@/components/PageNavBar.vue'
-import { getFrame } from '@/utils/preloader/frame'
-import posterUrl from '@/assets/frame-animation/idle/000.webp'
+import { frameUrls, getFrame } from '@/utils/preloader/frame'
 import { createFrameAnimationPlayer } from './player'
 import DeviceSettings from './DeviceSettings.vue'
 
-const poster = URL.createObjectURL(getFrame(posterUrl))
+const poster = URL.createObjectURL(getFrame(frameUrls.idle[0]!))
 const host = useTemplateRef<HTMLSpanElement>('host')
 const connected = ref(false)
 const busy = ref(false)

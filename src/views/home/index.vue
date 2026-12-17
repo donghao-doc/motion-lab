@@ -1,22 +1,16 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import wheelImage from '@/assets/home/wheel-lottery.webp'
-import gridImage from '@/assets/home/grid-lottery.webp'
-import slotImage from '@/assets/home/slot-lottery.webp'
-import lakeImage from '@/assets/home/danmaku.webp'
-import scratchImage from '@/assets/home/scratch-card.webp'
-import earbudsImage from '@/assets/home/frame-animation.webp'
-import gameImage from '@/assets/home/mini-game.webp'
+import { getImageUrl, logoUrl } from '@/config/assets'
 
-// 路由名同时用于匹配各入口的配色和插图位置
+// 路由名同时对应 COS 缩略图文件名、入口配色和插图位置
 const demos = [
-  { name: 'wheel-lottery', title: '转盘抽奖', image: wheelImage },
-  { name: 'grid-lottery', title: '九宫格抽奖', image: gridImage },
-  { name: 'slot-lottery', title: '老虎机抽奖', image: slotImage },
-  { name: 'danmaku', title: '弹幕效果', image: lakeImage },
-  { name: 'scratch-card', title: '刮刮卡', image: scratchImage },
-  { name: 'frame-animation', title: '序列帧动画', image: earbudsImage },
-  { name: 'mini-game', title: '小游戏', image: gameImage },
+  { name: 'wheel-lottery', title: '转盘抽奖' },
+  { name: 'grid-lottery', title: '九宫格抽奖' },
+  { name: 'slot-lottery', title: '老虎机抽奖' },
+  { name: 'danmaku', title: '弹幕效果' },
+  { name: 'scratch-card', title: '刮刮卡' },
+  { name: 'frame-animation', title: '序列帧动画' },
+  { name: 'mini-game', title: '小游戏' },
 ]
 </script>
 
@@ -26,7 +20,7 @@ const demos = [
       <img
         data-home-logo
         class="brand-logo"
-        src="@/assets/home/logo.webp"
+        :src="logoUrl"
         alt=""
       />
       <div>
@@ -44,7 +38,7 @@ const demos = [
         :style="{ '--order': index }"
         class="demo-card"
       >
-        <img class="demo-image" :src="demo.image" alt="" />
+        <img class="demo-image" :src="getImageUrl(`home/${demo.name}.webp`)" alt="" />
         <template v-if="demo.name === 'danmaku'">
           <span class="danmaku-bubble" aria-hidden="true" />
           <span class="danmaku-bubble is-lower" aria-hidden="true" />
